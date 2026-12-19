@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>RSPC 汇编器</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: #222;
+        }
+        textarea {
+            width: 100%;
+            height: 200px;
+            background-color: #222;
+            color: #fff;
+            border-radius: 5px;
+        }
+        pre {
+            background: #f0f0f0;
+            padding: 10px;
+            white-space: pre-wrap;
+            word-break: break-all;
+            max-height: 400px;
+            overflow: auto;
+            background-color: #333;
+            color: #fff;
+            border-radius: 5px;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 10px 0;
+            cursor: pointer;
+            background-color: #333;
+            color: #fff;
+            border-radius: 5px;
+        }
+        h2, p, h3 {
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <h2>RSPC 汇编器</h2>
+    <p>支持指令: NOP, MOV, ADD, SUB, AND, OR, NOT, JMP, JZ, LI</p>
+    <p>示例: <code>LI r0, 5</code> | <code>ADD r2, r0, r1</code> | <code>JMP r0</code></p>
+    <textarea id="asm">; 测试程序
+    LI r0, 5
+    LI r1, 3
+    ADD r2, r0, r1
+    SUB r3, r0, r1
+    NOP</textarea><br>
+    <button onclick="gen()">生成机器码</button>
+    <h3>输出（复制到 firmware.mcfunction）：</h3>
+    <pre id="out">点击生成...</pre>
+    <script>
+        function gen() {
+          let lines = document.getElementById('asm').value.split('\n');
+          let out = '# 由汇编器生成\n';
+          let addr = 0;
+        
+          for (let line of lines) {
+            line = line.split(';')[0].trim();
+            if (!line) continue;
+
+            let parts = line.split(/[\s,]+/).filter(x => x);
+            let op = parts[0].toUpperCase();
+            let code = 0;
+
+            switch(op) {
+              case 'NOP': code = 0; break;
+              case 'MOV': code = (0x1 << 12) | (reg(parts[1]) << 8) | (reg(parts[2]) << 4); break;
+              case 'ADD': code = (0x2 << 12) | (reg(parts[1]) << 8) | (reg(parts[2]) << 4) | reg(parts[3]); break;
+              case 'SUB': code = (0x3 << 12) | (reg(parts[1]) << 8) | (reg(parts[2]) << 4) | reg(parts[3]); break;
+              case 'AND': code = (0x8 << 12) | (reg(parts[1]) << 8) | (reg(parts[2]) << 4) | reg(parts[3]); break;
+              case 'OR':  code = (0x9 << 12) | (reg(parts[1]) << 8) | (reg(parts[2]) << 4) | reg(parts[3]); break;
+              case 'NOT': code = (0xA << 12) | (reg(parts[1]) << 8) | (reg(parts[2]) << 4); break;
+              case 'JMP': code = (0x6 << 12) | (reg(parts[1]) << 8); break;
+              case 'JZ':  code = (0x7 << 12) | (reg(parts[1]) << 8); break;
+              case 'LI':  code = (0xC << 12) | (reg(parts[1]) << 8) | imm(parts[2]); break;
+              default: out += `# 错误: 未知指令 ${op}\n`; continue;
+            }
+
+            out += `execute if score #rom_addr rom_addr matches ${addr} run scoreboard players set #rom_data rom_data ${code}\n`;
+            addr++;
+          }
+
+          // 剩余地址填 NOP
+          for (; addr < 256; addr++) {
+            out += `execute if score #rom_addr rom_addr matches ${addr} run scoreboard players set #rom_data rom_data 0\n`;
+          }
+
+          document.getElementById('out').textContent = out;
+        }
+
+        function reg(r) { return parseInt(r.replace('r', '')); }
+        function imm(v) { return parseInt(v); }
+    </script>
+</body>
+</html>

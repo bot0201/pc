@@ -1,0 +1,11 @@
+{
+  "values": [
+    "alu:init",
+    "rom:init",
+    "display:init",
+    "reg:init",
+    "cu:init",
+    "display:init",
+    "hdd:init"
+  ]
+}
